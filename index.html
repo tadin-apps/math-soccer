@@ -119,8 +119,48 @@ aside b .paired{font-size:20px}
 }
 @keyframes happyHop{0%,100%{transform:translateY(0)}35%{transform:translateY(-7px) rotate(8deg)}65%{transform:translateY(1px)}82%{transform:translateY(-3px)}}
 @keyframes headShake{0%,100%{transform:rotate(0)}25%,75%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+body i[lang=bo],header div i,#topics button i,#drive small i,#drive b i,#setup i[lang=bo],#caption i[lang=bo],#matchbar i[lang=bo],#sound i[lang=bo],aside i[lang=bo]{font-size:20px;line-height:1.75}
+#question i[lang=bo],#feedback i[lang=bo]{font-size:24px}
+#feedback .logic i[lang=bo]{font-size:22px}
+.boNum{font-size:1.34em}
+#question strong .boNum{font-size:1.2em}
+.strike .boNum{font-size:26px}
+#teams button,#setup select,#level,nav div button:nth-child(n+2),#digits{font-size:18px}
+#compete{background:#075fd0;color:white;padding:7px 16px;font-weight:700;line-height:1.4}
+#compete i,#duel i{font-size:20px;overflow-wrap:anywhere}
+#duel{width:min(440px,94vw);max-height:92svh;border:0;border-radius:24px;padding:20px;text-align:center;color:#152c47;box-shadow:0 22px 90px #00163344}
+#duel::backdrop{background:#051a37a8;backdrop-filter:blur(4px)}
+#duelTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#duelTitle{font-size:21px;font-weight:700;text-align:left}
+#duelClose{font-size:24px;width:44px;height:44px;background:#edf1f7;padding:0;color:#273951}
+#duelScore,#duelChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+#duelScore>div{padding:9px;background:#eaf3ff;color:#054dae;border-radius:14px;border:2px solid transparent}
+#duelScore>div+div{background:#fff0ec;color:#ad3224}
+#duelScore>div.active{border-color:currentColor}
+#duelScore b{display:block;font-size:23px}
+#duelPrompt{font-size:17px;line-height:1.5}
+#duelPrompt strong{font-size:26px;margin-top:8px}
+#duelChoices button{background:#eff4fa;color:#18324b;font-size:19px;min-height:54px}
+#duelChoices .yes{background:#dcf8e9;color:#07643a}
+#duelChoices .no{background:#ffe4dc;color:#a52d18}
+#duelNext{background:#075fd0;color:white;width:100%;min-height:46px}
+@media(max-width:610px){
+ header{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
+ header>div{min-width:0}
+ #compete{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;padding:5px}
+ #sound i[lang=bo],#matchbar i[lang=bo],#topics button i,aside i[lang=bo],#setup i[lang=bo],#teams button,#setup select,#level,nav div button:nth-child(n+2){font-size:18px}
+ #question i[lang=bo],#feedback i[lang=bo]{font-size:22px}
+ #feedback .logic i[lang=bo]{font-size:21px}
+ #duel{padding:14px}#duel i{font-size:19px}
+}
 </style>
-<header><b class=logo>⚽</b><div><h1>Math Soccer</h1><i>རྩིས་རིག་དང་རྐང་རྩེད་སྤོ་ལོ།</i></div><button id=sound aria-label="Toggle sound">🔊</button></header>
+<header><b class=logo>⚽</b><div><h1>Math Soccer</h1><i>རྩིས་རིག་དང་རྐང་རྩེད་སྤོ་ལོ།</i></div><button id=sound aria-label="Toggle sound">🔊</button><button id="compete" aria-haspopup="dialog"></button></header>
+<dialog id="duel" aria-labelledby="duelTitle">
+ <div id="duelTop"><div id="duelTitle"></div><button id="duelClose">×</button></div>
+ <div id="duelScore"></div><div id="duelPrompt" aria-live="polite"></div>
+ <div id="duelChoices"></div><div id="duelResult" aria-live="polite"></div>
+ <button id="duelNext"></button>
+</dialog>
 <nav><div><button>English</button><button>བོད་ཡིག</button><button>Both · གཉིས་ཀ</button></div><button id=digits>123 ⇄ ༡༢༣</button></nav><aside></aside>
 <div id="setup"><div><span id="teamLabel"></span><div id="teams" role="group" aria-labelledby="teamLabel"><button id="pickBlue"></button><button id="pickRed"></button></div></div><label><span id="ownLabel"></span><select id="own"></select></label><label><span id="oppLabel"></span><select id="opp"></select></label></div><main><div><div id=field><div id=pitch><canvas width=1440 height=1020 aria-label="11 vs 11 • 4-4-2"></canvas><span id=status></span><button id=replay aria-label="Replay animation">↻</button><div id=matchbar><div id=period aria-live="polite"></div><span id=clock role=timer>05:00</span><button id=matchbutton></button></div></div><div id=drive aria-live=polite></div><div id=caption></div></div>
 <section><span id=practice></span><select id=level aria-label=Difficulty></select></section><div id=topics></div></div>
@@ -774,7 +814,72 @@ function reaction(ok){
  '<path d="M22 46Q32 35 42 46" fill="none" stroke="#492910" stroke-width="3.6" stroke-linecap="round"/>';
  return '<div class="reaction '+(ok?'hit':'miss')+'"><svg aria-hidden="true" viewBox="0 0 64 64" fill="#492910"><circle cx="32" cy="32" r="30" fill="#f3a426"/><circle cx="32" cy="30" r="28" fill="#ffda58"/><ellipse cx="14" cy="35" rx="5" ry="3" fill="#ff9c5b"/><ellipse cx="50" cy="35" rx="5" ry="3" fill="#ff9c5b"/>'+eyes+mouth+'</svg><div>'+bi(ok?['Correct!','འགྲིག་འདུག']:['Not quite','ལན་མ་འགྲིག་པ།'])+'</div></div>'
 }
-function render(){controls();soundLabel();
+const competeLabel=['Compete','འགྲན་བསྡུར།'];
+let duelTurn=0,duelPoints=[0,0],duelPick=null,duelQuestion,duelResume=false;
+const duelPlayer=i=>bi(['Player '+(i+1),'རྩེད་མོ་བ་'+(i+1)]);
+function duelScores(active){
+ put('duelScore',[0,1].map(i=>'<div class="'+(active===i?'active':'')+'">'+duelPlayer(i)+'<b>'+numbers(duelPoints[i])+'</b></div>').join(''))
+}
+function duelIntro(){
+ duelTurn=0;duelPoints=[0,0];duelScores(-1);
+ put('duelPrompt',bi(['Take turns on one device. Each player gets 5 arithmetic questions at your selected level. Each correct answer earns 1 point.','ཡོ་བྱད་གཅིག་ཐོག་རེས་མོས་ཀྱིས་རྩེ་དགོས། མི་རེར་རྩིས་ཀྱི་དྲི་བ་5 རེ་ཡོད། ལན་འགྲིག་པ་རེར་སྐར་མ་1 རེ་ཐོབ།']));
+ put('duelChoices','');put('duelResult','');
+ duelNext(duelPlayer(0)+' · '+bi(['Start','འགོ་རྩོམ།']),duelAsk)
+}
+function duelNext(label,fn){
+ const btn=$('#duelNext');btn.hidden=false;btn.innerHTML=label;btn.onclick=fn
+}
+function duelAsk(){
+ stopAnswerSound();
+ if(duelTurn===10){
+   duelScores(-1);put('duelChoices','');put('duelResult','');
+   const winner=duelPoints[0]>duelPoints[1]?1:2;
+   put('duelPrompt',duelPoints[0]===duelPoints[1]?bi(['It’s a draw!','མཉམ་པ་རེད།']):bi(['Player '+winner+' wins!','རྩེད་མོ་བ་'+winner+' ལ་རྒྱལ་ཁ་ཐོབ་སོང་།']));
+   duelNext(bi(['Play again','ཡང་བསྐྱར་རྩེ།']),duelIntro);return
+ }
+ const player=duelTurn%2,round=Math.floor(duelTurn/2);
+ if(!player)duelQuestion={op:round===4?r(0,3):round};
+ const op=duelQuestion.op;
+ let a,b,eq,ans;
+ do{
+   a=r(2,op<2?8+6*D:4+2*D);b=r(2,op<2?8+6*D:5+2*D);
+   eq=[a+' + '+b,(a+b)+' − '+b,a+' × '+b,(a*b)+' ÷ '+a][op];
+   ans=[a+b,a,a*b,b][op]
+ }while(player&&eq===duelQuestion.eq);
+ duelQuestion={op,eq,ans};duelPick=null;duelScores(player);
+ put('duelPrompt',duelPlayer(player)+' · '+numbers((round+1)+'/5')+'<strong>'+numbers(eq+' = ?',true)+'</strong>');
+ put('duelResult','');put('duelChoices','');$('#duelNext').hidden=true;
+ const choices=new Set([ans]);
+ while(choices.size<4)choices.add(Math.max(0,ans+r(-4,4)));
+ for(const value of mix([...choices])){
+   const btn=document.createElement('button');btn.innerHTML=numbers(value,true);
+   btn.onclick=()=>{
+     if(duelPick!==null)return;
+     duelPick=value;const ok=value===ans;
+     if(ok)duelPoints[player]++;
+     duelScores(player);answerSound(ok);
+     for(const choice of $('#duelChoices').children)choice.disabled=true;
+     btn.className=ok?'yes':'no';
+     put('duelResult',reaction(ok)+numbers(eq+' = '+ans,true));
+     duelTurn++;
+     duelNext(duelTurn===10?bi(['Show result','འབྲས་བུ་སྟོན།']):bi(['Pass to Player '+(2-player),'རྩེད་མོ་བ་'+(2-player)+' ལ་སྤྲོད།']),duelAsk)
+   };
+   $('#duelChoices').append(btn)
+ }
+}
+$('#compete').onclick=()=>{
+ tick();duelResume=phase==='running';
+ if(duelResume)$('#matchbutton').onclick();
+ put('duelTitle',bi(competeLabel));$('#duelClose').setAttribute('aria-label',plain(['Close','སྒོ་རྒྱོབ།']));
+ duelIntro();$('#duel').showModal()
+};
+$('#duelClose').onclick=()=>$('#duel').close();
+$('#duel').onclose=()=>{
+ stopAnswerSound();
+ if(duelResume&&phase==='paused')$('#matchbutton').onclick();
+ duelResume=false
+};
+function render(){controls();soundLabel();put('compete','🏆 '+bi(competeLabel));
 document.querySelectorAll('nav div button').forEach((el,i)=>{el.className=i===L?'on':'';el.onclick=()=>{L=i;render()}});
 $('aside').innerHTML=[['Goals','གོལ།'],['Wrong answers','ལན་ནོར་བ།'],['Accuracy','འགྲིག་ཚད།'],['Streak','བསྟུད་མར་འགྲིག་པ།']].map((v,i)=>'<div><b>'+numbers([G,S,correct+S?Math.round(correct*100/(correct+S))+'%':'—',K][i],true)+'</b>'+bi(v)+'</div>').join('');
 put('practice',bi(['Practice','སྦྱོང་བ།']));put('level',[['Beginner','གཞི་རིམ།'],['Intermediate','འབྲིང་རིམ།'],['Advanced','མཐོ་རིམ།']].map(v=>'<option>'+plain(v)+'</option>').join(''));$('#level').selectedIndex=D;
