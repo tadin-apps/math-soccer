@@ -65,6 +65,12 @@ canvas{aspect-ratio:720/510}
 .logic{margin:12px 0 4px;padding:12px 14px;background:#eff6ff;border-radius:14px;text-align:left;color:#193655;font-size:14px;line-height:1.45}
 .logic strong{display:block;color:#07589e;font-size:13px;margin-bottom:5px}
 .logic .steps{margin-top:7px;font-size:16px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.logic.eliminate{background:#edf8f3;color:#154838}
+.eliminate strong,.eliminate summary{color:#086449}
+.eliminate summary{cursor:pointer;padding:8px 0;font-weight:600}
+.eliminate details{border-top:1px solid #bcded1;margin-top:9px}
+.eliminate p{margin:4px 0 9px}
+.eliminate del{display:inline-block;margin:3px 4px 0 0;padding:2px 9px;background:white;border-radius:8px;color:#923429;text-decoration-thickness:2px}
 </style>
 <header><b class=logo>⚽</b><div><h1>Math Soccer</h1><i>རྩིས་རིག་དང་རྐང་རྩེད་སྤོ་ལོ།</i></div><button id=sound aria-label="Toggle sound">🔊</button></header>
 <nav><div><button>English</button><button>བོད་ཡིག</button><button>Both · གཉིས་ཀ</button></div><button id=digits>123 ⇄ ༡༢༣</button></nav><aside></aside>
@@ -114,6 +120,43 @@ if(R%2===0&&((T===2&&D===2)||(T===6&&D>0))){
  opts=mix([+ans-2,+ans+1,+ans,+ans+3].map(String));why=eq.replace('?',ans)
 }
 return {ask,eq,ans,opts,why:why||eq.replace('?',ans)||ans,cap,tip,mode,n,split,follow,graph,shape,a,b,x,y,percentOf}
+}
+function eliminationHint(q){
+ if(T>3)return '';
+ const a=[q.a,q.n,q.x,q.n][T],b=[q.b,q.b,q.y,q.x][T];
+ const parity=v=>v%2?['odd','ཡ་གྲངས།']:['even','ཆ་གྲངས།'];
+ const info=(en,bo)=>bi([en,bo]);
+ let rule,drop=[],more='';
+ if(T===3){
+   const row=(en,bo,example)=>'<p>'+info(en,bo)+'<br><b>'+N(example)+'</b></p>';
+   more='<details><summary>'+info('Division rules','བགོ་རྩིས་ཀྱི་སྒྲིག་ལམ།')+'</summary>'+
+     info('For whole numbers with no remainder and a nonzero divisor','བགོད་བྱེད་ཀླད་ཀོར་མིན་པ་དང་ལྷག་མ་མེད་པའི་སྐབས།')+
+     row('Odd ÷ odd gives an odd number.','ཡ་གྲངས་ཡ་གྲངས་ཀྱིས་བགོས་ན་ཡ་གྲངས་ཐོབ།','45 ÷ 9 = 5')+
+     row('Even ÷ odd gives an even number.','ཆ་གྲངས་ཡ་གྲངས་ཀྱིས་བགོས་ན་ཆ་གྲངས་ཐོབ།','42 ÷ 7 = 6')+
+     row('Even ÷ even can give either.','ཆ་གྲངས་ཆ་གྲངས་ཀྱིས་བགོས་ན་ཆ་ཡ་གཉིས་ཀ་སྲིད།','12 ÷ 2 = 6 · 12 ÷ 4 = 3')+
+     row('Odd ÷ even always leaves a remainder.','ཡ་གྲངས་ཆ་གྲངས་ཀྱིས་བགོས་ན་ལྷག་མ་ཡོད།','15 ÷ 2 = 7.5')+'</details>'+
+     '<details><summary>'+info('Remainders and zero','ལྷག་མ་དང་ཀླད་ཀོར།')+'</summary>'+
+     row('Cross out remainders as large as the divisor or larger. With 7 left and groups of 6, make one more group.','ལྷག་མ་ནི་བགོད་བྱེད་ལས་ཆུང་དགོས། ལྷག་མ་7 ཡོད་ན་6 རེའི་ཚོགས་པ་གཅིག་ད་དུང་བཟོ་ཐུབ།','7 − 6 = 1')+
+     row('Multiply the quotient by the divisor and add the remainder. Cross out any choice that fails this check.','ཐོབ་གྲངས་བགོད་བྱེད་ཀྱིས་བསྒྱུར་ནས་ལྷག་མ་སྣོན། བགོ་བྱ་དང་མི་མཚུངས་ན་དོར།','47 ÷ 6 = 7 R 5<br>7 × 6 + 5 = 47')+
+     row('Zero divided by a nonzero number is zero. You cannot divide by zero. No number times 0 gives 5.','ཀླད་ཀོར་གྲངས་གཞན་ཞིག་གིས་བགོས་ན་ཀླད་ཀོར་ཐོབ། ཀླད་ཀོར་གྱིས་བགོ་མི་ཆོག','0 ÷ 5 = 0 · 5 ÷ 0 ✕')+'</details>';
+ }
+ if(T===3&&b===0)rule=info('Division by zero is undefined.','ཀླད་ཀོར་གྱིས་བགོ་མི་ཆོག');
+ else if(T===3&&a%b!==0)rule=info('There is a remainder. The exact answer cannot be a whole number.','ལྷག་མ་ཡོད་པས་ལན་ཧྲིལ་གྲངས་མིན།');
+ else if(T===3&&a===0){
+   rule=info('Zero split into equal groups still gives zero. Cross out nonzero choices.','ཀླད་ཀོར་བགོས་ཀྱང་ཀླད་ཀོར་ཐོབ།');
+   drop=q.opts.filter(v=>+v!==0)
+ }else if(T===3&&b%2===0){
+   rule=info('Even ÷ even can be even or odd. Keep both for now. Cross out any choice that fails this check.','ཆ་གྲངས་ཆ་གྲངས་ཀྱིས་བགོས་ན་ཆ་ཡ་གཉིས་ཀ་སྲིད། བསྐྱར་དུ་བསྒྱུར་ནས་བརྟག')+'<div class="steps">'+N('□ × '+b+' = '+a)+'</div>';
+ }else{
+   const expected=T<2?(a%2)^(b%2):T===2?(a%2)*(b%2):a%2;
+   const op=[' + ',' − ',' × ',' ÷ '][T];
+   rule=bi([0,1].map(l=>parity(a)[l]+op+parity(b)[l]+' → '+parity(expected)[l]));
+   if(T===3)rule+=info(' (no remainder)',' (ལྷག་མ་མེད།)');
+   drop=q.opts.filter(v=>Number.isInteger(+v)&&Math.abs(+v%2)!==expected);
+   rule+='<br>'+info('Cross out '+parity(1-expected)[0]+' choices.','གདམ་ག་ལས་'+(expected?'ཆ་གྲངས':'ཡ་གྲངས')+'་རྣམས་དོར།')
+ }
+ return '<div class="logic eliminate"><strong>'+info('Eliminate choices','ལན་མི་འགྲིག་པ་དོར།')+'</strong>'+rule+
+   (drop.length?'<div>'+drop.map(v=>'<del>'+N(v)+'</del>').join('')+'</div>':'')+more+'</div>'
 }
 function mentalHint(q){
  const {a,b,x,y,n,split,graph,shape}=q;
@@ -672,7 +715,7 @@ put('diagram',art?'<svg viewBox="0 0 300 165" text-anchor="middle">'+art+'</svg>
 let done=picked!==null,ok=picked===Q.ans;
 showDrive();
 put('answers','');Q.opts.forEach(v=>{let el=document.createElement('button');el.textContent=N(v)+(T===6&&!Q.percentOf?'%':'');el.disabled=done||lockedMatch();if(done)el.className=v===Q.ans?'yes':v===picked?'no':'';el.onclick=()=>answer(v);$('#answers').append(el)});
-put('feedback',done?bi(ok?['Correct!','འགྲིག་འདུག']:['Correct answer','ལན་འགྲིག་པ།'])+'<b>'+N(Q.why)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip)+mentalHint(Q):'');
+put('feedback',done?bi(ok?['Correct!','འགྲིག་འདུག']:['Correct answer','ལན་འགྲིག་པ།'])+'<b>'+N(Q.why)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip)+eliminationHint(Q)+mentalHint(Q):'');
 put('action',bi(done?Q.follow?['Solve the equation →','མཉམ་རྩིས་ཐོངས།']:['Next question →','དྲི་བ་རྗེས་མ།']:hint?['Hide hint','ལམ་སྟོན་སྦས།']:['Show hint','ལམ་སྟོན་སྟོན།']));
 clockPanel();put('reset',bi(['Reset match','རྩེད་མོ་བསྐྱར་འགོ་རྩོམ།']));put('year',N(new Date().getFullYear()));put('digits',B?'༡༢༣ ⇄ 123':'123 ⇄ ༡༢༣')}
 
