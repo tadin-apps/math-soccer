@@ -6,7 +6,7 @@
 #drive.red{color:#a43129;background:#fff1ef}
 #drive i{font-size:15px}
 #drive div{display:flex;gap:5px;justify-content:center;margin:6px auto}
-#drive span{background:#cbd6e4;border-radius:8px;width:44px;height:6px}
+#drive div>span{background:#cbd6e4;border-radius:8px;width:44px;height:6px}
 #drive.red .made{background:#dc4037}#drive .made{background:#007aff}
 #drive small{font-size:13px}
 
@@ -71,6 +71,45 @@ canvas{aspect-ratio:720/510}
 .eliminate details{border-top:1px solid #bcded1;margin-top:9px}
 .eliminate p{margin:4px 0 9px}
 .eliminate del{display:inline-block;margin:3px 4px 0 0;padding:2px 9px;background:white;border-radius:8px;color:#923429;text-decoration-thickness:2px}
+/* Keep Tibetan glyphs readable, including the taller stacked consonants. */
+body i[lang=bo],header div i,#topics button i,#drive small i,#drive b i,#setup i[lang=bo],#caption i[lang=bo],#matchbar i[lang=bo],#sound i[lang=bo],aside i[lang=bo]{font-size:18px;line-height:1.7;overflow-wrap:anywhere}
+#question i[lang=bo],#feedback i[lang=bo]{font-size:22px;line-height:1.75}
+#feedback .logic i[lang=bo]{font-size:20px}
+nav div button:nth-child(n+2),#digits,#teams button,#setup select,#level{font-size:17px}
+#setup select,#teams{height:auto;min-height:44px}
+#teams button{white-space:normal;padding:4px;line-height:1.5}
+.boNum{font-family:"Noto Sans Tibetan","Microsoft Himalaya",sans-serif;font-size:1.25em;line-height:1.5;letter-spacing:0}
+.paired{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.35}
+.logic .paired{align-items:flex-start;gap:5px}
+.paired>span{max-width:100%;overflow-wrap:anywhere}
+#answers button{min-width:0;padding:9px 4px}
+#question strong .boNum{font-size:1.12em}
+#clock .paired{font-size:16px;line-height:1.15}
+#clock .boNum{line-height:1.25}
+aside{gap:2px}aside div,main>*,#setup>*{min-width:0}
+aside b .paired{font-size:20px}
+#topics em{width:fit-content;min-width:38px;max-width:100%;padding:0 3px}
+#topics em .paired{font-size:15px}
+.eliminate del{background:#fff0f6;color:#a00050;border:1px solid #f3a7ca;text-decoration:none;font-size:17px;padding:3px 10px;margin:6px 5px 0 0}
+.eliminate del .strike{display:inline-block;position:relative}
+.strike:after{content:"";position:absolute;top:50%;left:-3px;right:-3px;height:2px;background:#d60055;transform:rotate(-10deg);border-radius:3px}
+.strike .boNum{font-size:24px}
+#feedback .eliminate del .paired{align-items:center}
+#status{font-size:16px}
+#matchbar{height:auto}
+@media(max-width:600px){
+ nav div{min-width:100%}nav div button:nth-child(n+2){font-size:16px}
+ #digits{flex:none;margin-left:auto;padding:4px 8px}
+ #setup select,#level{font-size:16px;padding:2px 4px}
+ #teams button,#setup i[lang=bo],#matchbar i[lang=bo],#sound i[lang=bo],#topics button i,aside i[lang=bo]{font-size:16px}
+ #question i[lang=bo],#feedback i[lang=bo]{font-size:20px}
+ #feedback .logic i[lang=bo]{font-size:19px}
+ #status{font-size:14px;max-width:65%;padding:4px 7px}
+ #matchbar{gap:4px}#matchbutton{padding:5px 7px}
+ #answers .paired{font-size:16px}aside b .paired{font-size:17px}
+}
+#diagram text{font-size:17px;text-anchor:middle;font-weight:600}
+#clock{white-space:nowrap}
 </style>
 <header><b class=logo>⚽</b><div><h1>Math Soccer</h1><i>རྩིས་རིག་དང་རྐང་རྩེད་སྤོ་ལོ།</i></div><button id=sound aria-label="Toggle sound">🔊</button></header>
 <nav><div><button>English</button><button>བོད་ཡིག</button><button>Both · གཉིས་ཀ</button></div><button id=digits>123 ⇄ ༡༢༣</button></nav><aside></aside>
@@ -81,8 +120,25 @@ canvas{aspect-ratio:720/510}
 <script>
 const $=s=>document.querySelector(s),put=(id,val)=>$('#'+id).innerHTML=val;
 let L=2,T=0,D=0,B=false,G=0,S=0,K=0,R=1,Q,picked=null,hint=false,audio=true,ac,start=0,shot=0,raf;
-const N=x=>B?String(x).replace(/[0-9]/g,n=>'༠༡༢༣༤༥༦༧༨༩'[n]):String(x),bi=([a,b])=>N((L===1?'':a)+(L===0?'':'<i lang=bo>'+b+'</i>')),plain=([a,b])=>N(L===2?a+' · '+b:[a,b][L]);
-const topics=['Addition|སྣོན་རྩིས།|+','Subtraction|འཐེན་རྩིས།|−','Multiplication|སྒྱུར་རྩིས།|×','Division|བགོས་རྩིས།|÷','Fractions|ཆ་གྲངས།|½','Decimals|བཅུ་ཆ།|0.5','Percentages|བརྒྱ་ཆ།|%','Ratios|བསྡུར་ཚད།|2:3','Algebra|ཚབ་རྩིས།|x','Graphs|དཔེ་རིས།|▥','Geometry|དབྱིབས་རྩིས།|△','Word problems|ཚིག་རྩིས།|≡'].map(s=>s.split('|'));
+const tib=x=>String(x).replace(/[0-9]/g,n=>'༠༡༢༣༤༥༦༧༨༩'[n]);
+// Keep each complete expression together. Only presentation uses localized digits.
+function variants(x){
+ const s=String(x),bo=tib(s);
+ if(L===2&&s!==bo)return B?[bo,s]:[s,bo];
+ return [L===1||B?bo:s]
+}
+const N=x=>variants(x).join(' · ');
+function numbers(x,stack=false,strike=false){
+ const values=variants(x);
+ const parts=values.map(s=>{
+   let item=/[༠-༩]/.test(s)?'<span class="boNum" lang="bo">'+s+'</span>':'<span>'+s+'</span>';
+   return strike?'<span class="strike">'+item+'</span>':item
+ });
+ return stack&&parts.length>1?'<span class="paired">'+parts.join('')+'</span>':parts.join(' · ')
+}
+const bi=([a,b])=>(L===1?'':L===0&&B?tib(a):a)+(L===0?'':'<i lang=bo>'+tib(b)+'</i>');
+const plain=([a,b])=>L===2?a+' · '+tib(b):L===1?tib(b):N(a);
+const topics=['Addition|སྣོན་རྩིས།|+','Subtraction|འཐེན་རྩིས།|−','Multiplication|སྒྱུར་རྩིས།|×','Division|བགོས་རྩིས།|÷','Fractions|ཆ་གྲངས།|1/2','Decimals|བཅུ་ཆ།|0.5','Percentages|བརྒྱ་ཆ།|%','Ratios|བསྡུར་ཚད།|2:3','Algebra|ཚབ་རྩིས།|x','Graphs|དཔེ་རིས།|▥','Geometry|དབྱིབས་རྩིས།|△','Word problems|ཚིག་རྩིས།|≡'].map(s=>s.split('|'));
 const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),fmt=x=>String(+x.toFixed(4)),mix=a=>{for(let i=a.length-1;i;i--){let j=r(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
 function make(first=false){
 let a=first?5:r(2,8+D*6),b=first?3:r(2,8+D*6),x=r(2,4+D*2),y=r(2,5+D*2),n=a+b,split=a,mode='pair',eq='',ans,step=1,opts,why='',follow,graph,shape;
@@ -128,7 +184,7 @@ function eliminationHint(q){
  const info=(en,bo)=>bi([en,bo]);
  let rule,drop=[],more='';
  if(T===3){
-   const row=(en,bo,example)=>'<p>'+info(en,bo)+'<br><b>'+N(example)+'</b></p>';
+   const row=(en,bo,example)=>'<p>'+info(en,bo)+'<br><b>'+numbers(example,true)+'</b></p>';
    more='<details><summary>'+info('Division rules','བགོ་རྩིས་ཀྱི་སྒྲིག་ལམ།')+'</summary>'+
      info('For whole numbers with no remainder and a nonzero divisor','བགོད་བྱེད་ཀླད་ཀོར་མིན་པ་དང་ལྷག་མ་མེད་པའི་སྐབས།')+
      row('Odd ÷ odd gives an odd number.','ཡ་གྲངས་ཡ་གྲངས་ཀྱིས་བགོས་ན་ཡ་གྲངས་ཐོབ།','45 ÷ 9 = 5')+
@@ -146,7 +202,7 @@ function eliminationHint(q){
    rule=info('Zero split into equal groups still gives zero. Cross out nonzero choices.','ཀླད་ཀོར་བགོས་ཀྱང་ཀླད་ཀོར་ཐོབ།');
    drop=q.opts.filter(v=>+v!==0)
  }else if(T===3&&b%2===0){
-   rule=info('Even ÷ even can be even or odd. Keep both for now. Cross out any choice that fails this check.','ཆ་གྲངས་ཆ་གྲངས་ཀྱིས་བགོས་ན་ཆ་ཡ་གཉིས་ཀ་སྲིད། བསྐྱར་དུ་བསྒྱུར་ནས་བརྟག')+'<div class="steps">'+N('□ × '+b+' = '+a)+'</div>';
+   rule=info('Even ÷ even can be even or odd. Keep both for now. Cross out any choice that fails this check.','ཆ་གྲངས་ཆ་གྲངས་ཀྱིས་བགོས་ན་ཆ་ཡ་གཉིས་ཀ་སྲིད། བསྐྱར་དུ་བསྒྱུར་ནས་བརྟག')+'<div class="steps">'+numbers('□ × '+b+' = '+a,true)+'</div>';
  }else{
    const expected=T<2?(a%2)^(b%2):T===2?(a%2)*(b%2):a%2;
    const op=[' + ',' − ',' × ',' ÷ '][T];
@@ -156,11 +212,11 @@ function eliminationHint(q){
    rule+='<br>'+info('Cross out '+parity(1-expected)[0]+' choices.','གདམ་ག་ལས་'+(expected?'ཆ་གྲངས':'ཡ་གྲངས')+'་རྣམས་དོར།')
  }
  return '<div class="logic eliminate"><strong>'+info('Eliminate choices','ལན་མི་འགྲིག་པ་དོར།')+'</strong>'+rule+
-   (drop.length?'<div>'+drop.map(v=>'<del>'+N(v)+'</del>').join('')+'</div>':'')+more+'</div>'
+   (drop.length?'<div>'+drop.map(v=>'<del>'+numbers(v,true,true)+'</del>').join('')+'</div>':'')+more+'</div>'
 }
 function mentalHint(q){
  const {a,b,x,y,n,split,graph,shape}=q;
- const card=(en,bo,steps)=>'<div class="logic"><strong>'+bi(['Mental math','ཡིད་རྩིས།'])+'</strong>'+bi([en,bo])+'<div class="steps">'+N(steps)+'</div></div>';
+ const card=(en,bo,steps)=>'<div class="logic"><strong>'+bi(['Mental math','ཡིད་རྩིས།'])+'</strong>'+bi([en,bo])+'<div class="steps">'+numbers(steps,true)+'</div></div>';
  function multiply(m,k){
    if([11,9,5].includes(k)&&![11,9,5].includes(m))[m,k]=[k,m];
    if(m===5)return card('Multiply by 10, then halve it.','༡༠ ཡིས་བསྒྱུར་ནས་ཕྱེད་ཀ་ལེན།',k+' × 10 = '+10*k+'<br>'+10*k+' ÷ 2 = ?');
@@ -221,13 +277,13 @@ let half=1,phase='ready',deadline=0,remaining=halfDuration,lastTick=-1;
 const attackEnd=()=>side^(half-1);
 function clockText(){
  let secs=Math.ceil(remaining/1000);
- return N(String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0'))
+ return String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0')
 }
 function lockedMatch(){return ['break','paused','end'].includes(phase)}
 function clockPanel(){
  const label=phase==='end'?['Full time · '+G+' goals','རྩེད་མོ་རྫོགས། གོལ་'+G]:phase==='break'?['Halftime · Sides switched','བར་གསེང་། ཕྱོགས་བརྗེས་ཟིན།']:half===1?['First half','ཕྱེད་ཀ་དང་པོ།']:['Second half','ཕྱེད་ཀ་གཉིས་པ།'];
  put('period',bi(label));
- put('clock',clockText());
+ put('clock',numbers(clockText(),true));
  put('matchbutton',bi(({ready:['Start','འགོ་རྩོམ།'],running:['Pause','མཚམས་འཇོག'],paused:['Resume','མུ་མཐུད།'],break:['Start 2nd half','ཕྱེད་ཀ་གཉིས་པ་འགོ་རྩོམ།'],end:['New match','རྩེད་མོ་གསར་པ།']})[phase]));
  $('#matchbar').className=lockedMatch()?'breaktime':'';
  $('#action').disabled=lockedMatch();
@@ -238,7 +294,7 @@ function tick(){
  if(phase!=='running')return;
  remaining=Math.max(0,deadline-Date.now());
  let secs=Math.ceil(remaining/1000);
- if(lastTick!==secs){lastTick=secs;put('clock',clockText())}
+ if(lastTick!==secs){lastTick=secs;put('clock',numbers(clockText(),true))}
  if(remaining>0)return;
  clearImpacts();shot=0;
  if(half===1){
@@ -357,8 +413,8 @@ function showDrive(){
    next=['You keep possession. Answer correctly to pass back in.','སྤོ་ལོ་ཁྱེད་ཀྱི་ལག་ཏུ་ཡོད། ལན་འགྲིག་ན་སྤོ་ལོ་ནང་ལ་སྤྲོད་རྒྱུ།'];
  }else if(eventType==='cross')status=['Back in play!','ཡང་སྐྱར་རྩེ་འགོ་ཚུགས་སོང་།'];
  $('#drive').className=(blue?side:1-side)?'red':'';
- put('drive','<b>'+bi(status)+' · '+N(passes+'/3')+'</b><div>'+[1,2,3].map(n=>'<span class="'+(passes>=n?'made':'')+'"></span>').join('')+'</div><small>'+bi(next)+'</small>');
- put('status',plain(names[blue?side:1-side])+' · '+N(passes+'/3'))
+ put('drive','<b>'+bi(status)+' · '+numbers(passes+'/3')+'</b><div>'+[1,2,3].map(n=>'<span class="'+(passes>=n?'made':'')+'"></span>').join('')+'</div><small>'+bi(next)+'</small>');
+ put('status',plain(names[blue?side:1-side])+' · '+numbers(passes+'/3'))
 }
 
 function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
@@ -446,7 +502,7 @@ function stadium(t,celebrate){
  }
  box(265,-77,190,44,'#07182b');box(265,-77,95,3,'#2298ff');box(360,-77,95,3,'#ff574b');
  c.fillStyle='white';c.font='bold 21px Segoe UI, sans-serif';c.textAlign='center';
- c.fillText(clockText(),360,-49);dot(293,-56,6,half===1?'#50abff':'#ff766c');dot(427,-56,6,half===1?'#ff766c':'#50abff');
+ c.fillText(N(clockText()),360,-49,120);dot(293,-56,6,half===1?'#50abff':'#ff766c');dot(427,-56,6,half===1?'#ff766c':'#50abff');
  c.restore()
 }
 
@@ -548,7 +604,7 @@ function goalView(s,screen){
  dot(0,-55,13,'#262230');dot(0,-52,11,skin);
  for(let k of [-1,1])dot(4*k,-53,1.5,'#192635');
  line(-3,-47,3,-47,'#673729',1.5);
- c.scale(sign,1);c.fillStyle='white';c.font='bold 17px Arial';c.fillText(N(1),0,-15);c.restore();
+ c.scale(sign,1);c.fillStyle='white';c.font='bold 17px Arial';c.fillText(N(1),0,-15,31);c.restore();
  // Spinning ball with stitched panels and a soft highlight.
  c.save();c.translate(x,y);c.scale(rad/20,rad/20);
  c.shadowBlur=11;c.shadowColor='#081423';dot(0,0,21,'#132335');c.shadowBlur=0;let g=c.createRadialGradient(-6,-8,2,0,0,21);g.addColorStop(0,'white');g.addColorStop(.65,'#eff5fb');g.addColorStop(1,'#8aa2b6');dot(0,0,20,g);
@@ -704,20 +760,20 @@ function frame(now){
 function replay(){release=null;if(picked!==null)matchSound();cancelAnimationFrame(raf);start=performance.now();shot=picked===null?0:start;raf=requestAnimationFrame(frame)}
 function render(){controls();soundLabel();
 document.querySelectorAll('nav div button').forEach((el,i)=>{el.className=i===L?'on':'';el.onclick=()=>{L=i;render()}});
-$('aside').innerHTML=[['Goals','གོལ།'],['Wrong answers','ལན་ནོར་བ།'],['Accuracy','འགྲིག་ཚད།'],['Streak','བསྟུད་མར་འགྲིག་པ།']].map((v,i)=>'<div><b>'+N([G,S,correct+S?Math.round(correct*100/(correct+S))+'%':'—',K][i])+'</b>'+bi(v)+'</div>').join('');
+$('aside').innerHTML=[['Goals','གོལ།'],['Wrong answers','ལན་ནོར་བ།'],['Accuracy','འགྲིག་ཚད།'],['Streak','བསྟུད་མར་འགྲིག་པ།']].map((v,i)=>'<div><b>'+numbers([G,S,correct+S?Math.round(correct*100/(correct+S))+'%':'—',K][i],true)+'</b>'+bi(v)+'</div>').join('');
 put('practice',bi(['Practice','སྦྱོང་བ།']));put('level',[['Beginner','གཞི་རིམ།'],['Intermediate','འབྲིང་རིམ།'],['Advanced','མཐོ་རིམ།']].map(v=>'<option>'+plain(v)+'</option>').join(''));$('#level').selectedIndex=D;
-put('topics','');topics.forEach((v,i)=>{let el=document.createElement('button'),h=[210,5,155,28,270,186,335,245,210,145,30,275][i];el.innerHTML='<em style="color:hsl('+h+' 75% 40%);background:hsl('+h+' 85% 95%)">'+N(v[2])+'</em>'+bi(v);el.className=i===T?'on':'';el.onclick=()=>{T=i;R=1;fresh()};$('#topics').append(el)});
-put('label',bi(topics[T])+' · '+N(R)+(T===11?' · '+N(Q.follow?'1/2':'2/2'):''));
-put('question',bi(Q.ask)+'<strong>'+N(Q.eq)+'</strong>');put('caption',counters()+bi(Q.mode==='groups'&&Q.n>22?['One team is highlighted. Count all the groups of dots.','ཚོགས་ཆུང་གཅིག་མཚོན་ཡོད། ཚེག་གི་སྡེ་ཚན་ཚང་མ་རྩིས།']:Q.cap));
+put('topics','');topics.forEach((v,i)=>{let el=document.createElement('button'),h=[210,5,155,28,270,186,335,245,210,145,30,275][i];el.innerHTML='<em style="color:hsl('+h+' 75% 40%);background:hsl('+h+' 85% 95%)">'+numbers(v[2],true)+'</em>'+bi(v);el.className=i===T?'on':'';el.onclick=()=>{T=i;R=1;fresh()};$('#topics').append(el)});
+put('label',bi(topics[T])+' · '+numbers(R)+(T===11?' · '+numbers(Q.follow?'1/2':'2/2'):''));
+put('question',bi(Q.ask)+'<strong>'+numbers(Q.eq,true)+'</strong>');put('caption',counters()+bi(Q.mode==='groups'&&Q.n>22?['One team is highlighted. Count all the groups of dots.','ཚོགས་ཆུང་གཅིག་མཚོན་ཡོད། ཚེག་གི་སྡེ་ཚན་ཚང་མ་རྩིས།']:Q.cap));
 let art='';if(Q.graph)art=Q.graph.map((v,i)=>'<rect x="'+(24+i*70)+'" y="'+(134-v*12)+'" width="42" height="'+v*12+'" rx="5" fill="#1683ec"/><text x="'+(45+i*70)+'" y="'+(127-v*12)+'">'+N(v)+'</text><text x="'+(45+i*70)+'" y="155">'+N(i+1)+'</text>').join('');
-if(Q.shape)art='<path d="M70 120V20'+(D===2?'L250 120':'H250V120')+'Z" fill="#e5f3ff" stroke="#007aff" stroke-width="3"/><text x="158" y="145">'+N(Q.shape[0])+' ft</text><text x="36" y="75">'+N(Q.shape[1])+' ft</text>';
-put('diagram',art?'<svg viewBox="0 0 300 165" text-anchor="middle">'+art+'</svg>':'');
+if(Q.shape)art='<path d="M70 120V20'+(D===2?'L250 120':'H250V120')+'Z" fill="#e5f3ff" stroke="#007aff" stroke-width="3"/><text x="158" y="150">'+N(Q.shape[0])+' ft</text><text x="31" y="75" style="font-size:16px">'+N(Q.shape[1])+' ft</text>';
+put('diagram',art?'<svg viewBox="-10 -16 320 190" text-anchor="middle">'+art+'</svg>':'');
 let done=picked!==null,ok=picked===Q.ans;
 showDrive();
-put('answers','');Q.opts.forEach(v=>{let el=document.createElement('button');el.textContent=N(v)+(T===6&&!Q.percentOf?'%':'');el.disabled=done||lockedMatch();if(done)el.className=v===Q.ans?'yes':v===picked?'no':'';el.onclick=()=>answer(v);$('#answers').append(el)});
-put('feedback',done?bi(ok?['Correct!','འགྲིག་འདུག']:['Correct answer','ལན་འགྲིག་པ།'])+'<b>'+N(Q.why)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip)+eliminationHint(Q)+mentalHint(Q):'');
+put('answers','');Q.opts.forEach(v=>{let el=document.createElement('button');el.innerHTML=numbers(v+(T===6&&!Q.percentOf?'%':''),true);el.disabled=done||lockedMatch();if(done)el.className=v===Q.ans?'yes':v===picked?'no':'';el.onclick=()=>answer(v);$('#answers').append(el)});
+put('feedback',done?bi(ok?['Correct!','འགྲིག་འདུག']:['Correct answer','ལན་འགྲིག་པ།'])+'<b>'+numbers(Q.why,true)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip)+eliminationHint(Q)+mentalHint(Q):'');
 put('action',bi(done?Q.follow?['Solve the equation →','མཉམ་རྩིས་ཐོངས།']:['Next question →','དྲི་བ་རྗེས་མ།']:hint?['Hide hint','ལམ་སྟོན་སྦས།']:['Show hint','ལམ་སྟོན་སྟོན།']));
-clockPanel();put('reset',bi(['Reset match','རྩེད་མོ་བསྐྱར་འགོ་རྩོམ།']));put('year',N(new Date().getFullYear()));put('digits',B?'༡༢༣ ⇄ 123':'123 ⇄ ༡༢༣')}
+clockPanel();put('reset',bi(['Reset match','རྩེད་མོ་བསྐྱར་འགོ་རྩོམ།']));put('year',numbers(new Date().getFullYear()));$('#digits').hidden=L===1;put('digits',B?'༡༢༣ ⇄ 123':'123 ⇄ ༡༢༣')}
 
 function soundLabel(){
  const text=audio?['Sound On','སྒྲ་ཡོད།']:['Sound Off','སྒྲ་མེད།'];
