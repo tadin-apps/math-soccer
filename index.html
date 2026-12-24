@@ -62,6 +62,9 @@ canvas{aspect-ratio:720/510}
 #matchbutton{padding:6px 11px;background:#e0f1ff;color:#0658aa;font-size:13px;min-height:40px}
 #matchbar.breaktime{background:#163d65}
 @media(max-width:760px){#matchbar{padding:5px 9px}#pitch{max-width:calc((55svh - 54px)*1.412)}#period,#matchbutton{font-size:12px}#clock{font-size:18px}}
+.logic{margin:12px 0 4px;padding:12px 14px;background:#eff6ff;border-radius:14px;text-align:left;color:#193655;font-size:14px;line-height:1.45}
+.logic strong{display:block;color:#07589e;font-size:13px;margin-bottom:5px}
+.logic .steps{margin-top:7px;font-size:16px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 </style>
 <header><b class=logo>⚽</b><div><h1>Math Soccer</h1><i>རྩིས་རིག་དང་རྐང་རྩེད་སྤོ་ལོ།</i></div><button id=sound aria-label="Toggle sound">🔊</button></header>
 <nav><div><button>English</button><button>བོད་ཡིག</button><button>Both · གཉིས་ཀ</button></div><button id=digits>123 ⇄ ༡༢༣</button></nav><aside></aside>
@@ -95,7 +98,65 @@ ask=[y+' players each buy one shirt for $x.'+(fee?' Delivery costs $'+fee+'.':''
 ans=y+'x'+extra+' = '+total;opts=mix([ans,'x + '+(y+fee)+' = '+total,'x ÷ '+y+extra+' = '+total,y+'x − '+(fee||1)+' = '+total]);tip=cap=['Multiply shirts by price. Add any delivery fee once.','གྲངས་དང་རིན་གོང་བསྒྱུར། སྐྱེལ་གླ་ཡོད་ན་ཐེངས་གཅིག་སྣོན།'];follow=a;break;
 }
 if(!opts){ans=fmt(ans);let z=new Set([ans]);while(z.size<4){let k=+ans+r(-4,4)*step;if(k>=0&&(T!==6||k<=100))z.add(fmt(k))}opts=mix([...z])}
-return {ask,eq,ans,opts,why:why||eq.replace('?',ans)||ans,cap,tip,mode,n,split,follow,graph,shape}
+// Alternate larger mental-math problems with the original visual exercises.
+let percentOf=false;
+if(R%2===0&&((T===2&&D===2)||(T===6&&D>0))){
+ mode='numeric';n=split=0;
+ if(T===2){
+   x=[11,9,5,r(3,8)][(R/2-1)%4];y=r(12,59);
+   eq=x+' × '+y+' = ?';ans=String(x*y);
+   tip=cap=['Think of '+x+' groups of '+y+'.',y+' རེ་ཡོད་པའི་ཚོགས་པ་'+x+' ལ་བསམ་བློ་ཐོངས།'];
+ }else{
+   percentOf=true;x=[15,25,35,45,55,65,75,85,95][r(0,D===1?2:8)];y=20*r(2,D===1?5:12);
+   ask=['Find the amount.','གྲངས་ཚད་རྩིས།'];eq=x+'% × '+y+' = ?';ans=String(y*x/100);
+   tip=cap=['The whole is '+y+'. Find '+x+'% of it.', 'ཆ་ཚང་ནི་'+y+' ཡིན། དེའི་'+x+'% རྩིས།'];
+ }
+ opts=mix([+ans-2,+ans+1,+ans,+ans+3].map(String));why=eq.replace('?',ans)
+}
+return {ask,eq,ans,opts,why:why||eq.replace('?',ans)||ans,cap,tip,mode,n,split,follow,graph,shape,a,b,x,y,percentOf}
+}
+function mentalHint(q){
+ const {a,b,x,y,n,split,graph,shape}=q;
+ const card=(en,bo,steps)=>'<div class="logic"><strong>'+bi(['Mental math','ཡིད་རྩིས།'])+'</strong>'+bi([en,bo])+'<div class="steps">'+N(steps)+'</div></div>';
+ function multiply(m,k){
+   if([11,9,5].includes(k)&&![11,9,5].includes(m))[m,k]=[k,m];
+   if(m===5)return card('Multiply by 10, then halve it.','༡༠ ཡིས་བསྒྱུར་ནས་ཕྱེད་ཀ་ལེན།',k+' × 10 = '+10*k+'<br>'+10*k+' ÷ 2 = ?');
+   if(m===9)return card('Multiply by 10, then subtract one group.','༡༠ ཡིས་བསྒྱུར་ནས་ཚོགས་པ་གཅིག་འཐེན།',k+' × 10 = '+10*k+'<br>'+10*k+' − '+k+' = ?');
+   if(m===11&&k>=10&&k<100){
+     const tens=Math.floor(k/10),ones=k%10,sum=tens+ones;
+     return card('Add the digits. Put the ones digit of the sum in the middle.'+(sum>=10?' Carry 1 to the left digit.':''),'ཨང་ཀ་གཉིས་བསྡོམས་ནས་བསྡོམས་གྲངས་ཀྱི་གཅིག་གནས་དབུས་སུ་འཇོག བཅུ་གནས་ཡོད་ན་གཡོན་ལ་སྣོན།',tens+' + '+ones+' = '+sum+'<br>'+(sum>=10?'('+tens+' + 1)':tens)+' | □ | '+ones);
+   }
+   const part=k>=10?Math.floor(k/10)*10:k>5?5:Math.floor(k/2);
+   return card('Split '+k+' into two parts. Multiply each part, then add.','ཆ་གཉིས་སུ་བགོས་ནས་རེ་རེ་བསྒྱུར། དེ་ནས་བསྡོམས།',m+' × ('+part+' + '+(k-part)+')<br>'+m*part+' + '+m*(k-part)+' = ?')
+ }
+ switch(T){
+ case 0:{
+   const top=Math.ceil(a/10)*10,gap=top-a;
+   if(!gap)return card('Add the tens first, then the ones.','བཅུ་གནས་སྔོན་ལ་སྣོན། དེ་ནས་གཅིག་གནས་སྣོན།',a+' + '+(b-b%10)+' + '+b%10+' = ?');
+   return card('Round '+a+' up to '+top+', then subtract the extra '+gap+'.','བཅུ་ཕྲག་ཆ་ཚང་བར་བསྣན་རྗེས་ལྷག་མ་འཐེན།',top+' + '+b+' = '+(top+b)+'<br>'+(top+b)+' − '+gap+' = ?')
+ }
+ case 1:{
+   const mid=Math.min(n,10*(Math.floor(b/10)+1));
+   return card('Count up from '+b+' to '+n+'. Add the jumps.','གྲངས་ཆུང་བ་ནས་ཆེ་བའི་བར་གྲངས་ཀ་རྒྱོབ།',mid<n?b+' → '+mid+' → '+n+'<br>'+(mid-b)+' + '+(n-mid)+' = ?':b+' + □ = '+n)
+ }
+ case 2:return multiply(x,y);
+ case 3:return x===5?card('Double the number, then divide by 10.','ལྡབ་གཉིས་བྱས་ནས་༡༠ ཡིས་བགོས།',n+' × 2 = '+n*2+'<br>'+n*2+' ÷ 10 = ?'):card('Think of the missing factor.','བསྒྱུར་གྲངས་མི་ཚང་བ་འཚོལ།',x+' × □ = '+n);
+ case 4:return D?card('Use equal-sized pieces before adding.','མ་གྲངས་གཅིག་མཚུངས་བཟོས་ནས་སྣོན།',D===1?'('+split+' + 1) / '+n:'('+split+' × '+(n+1)+' + '+n+') / ('+n+' × '+(n+1)+')'):card('Count yellow dots on top and all dots below.','གོང་དུ་ཚེག་སེར་པོ་དང་འོག་ཏུ་ཚེག་ཡོངས་རྫོགས་འབྲི།','□ / '+n);
+ case 5:{
+   const scale=D?100:10;
+   return D===2?card('Multiply as whole numbers, then divide by 1,000.','ཧྲིལ་གྲངས་སུ་བསྒྱུར་ནས་སྒྱུར། དེ་ནས་༡༠༠༠ ཡིས་བགོས།','('+Math.round(a*10)+' × '+Math.round(b*100)+') ÷ 1,000 = ?'):card('Add in the same units, then scale back.','གནས་མཚུངས་པ་རྣམས་བསྡོམས།','('+Math.round(a*scale)+' + '+Math.round(b*scale)+') ÷ '+scale+' = ?')
+ }
+ case 6:{
+   if(q.percentOf)return card('Find 10% by dividing by 10. Halve it for 5%, then combine.','༡༠ ཡིས་བགོས་ནས་༡༠% འཚོལ། དེའི་ཕྱེད་ཀ་ནི་༥% ཡིན།','10% = '+y/10+' · 5% = '+y/20+'<br>'+Math.floor(x/10)+' × '+y/10+' + '+y/20+' = ?');
+   return card('Find the percentage for one dot, then multiply by the yellow count.','ཚེག་གཅིག་གི་བརྒྱ་ཆ་རྩིས་ནས་ཚེག་སེར་པོའི་གྲངས་ཀྱིས་བསྒྱུར།','100% ÷ '+n+' = '+100/n+'%<br>'+split+' × '+100/n+'% = ?')
+ }
+ case 7:return card('Find the multiplier on the left and use it on the right.','གཡོན་གྱི་བསྒྱུར་གྲངས་དེ་གཡས་ལའང་སྤྱོད།',x*a+' ÷ '+x+' = '+a+'<br>'+y+' × '+a+' = ?');
+ case 8:return card('Undo addition first, then undo multiplication.','སྔོན་ལ་འཐེན། དེ་ནས་བགོས།',D?'x = ('+(x*y+b)+' − '+b+') ÷ '+(D===2?'('+(y+2)+' − 2)':y):'x = '+n+' − '+b);
+ case 9:return card('Use the bar heights, not the day numbers.','ཉིན་གྲངས་ཀྱི་ཚབ་ཏུ་ཀ་ཐིག་གི་མཐོ་ཚད་སྤྱོད།',D===2?'('+graph.join(' + ')+') ÷ 4 = ?':D?Math.max(graph[0],graph[3])+' − '+Math.min(graph[0],graph[3])+' = ?':'2 → □');
+ case 10:return D===1?multiply(...shape):D===2?card('Find the rectangle area, then halve it.','གྲུ་བཞི་ནར་མོའི་རྒྱ་ཁྱོན་གྱི་ཕྱེད་ཀ་ལེན།',a*b+' ÷ 2 = ?'):card('Add both pairs of equal sides.','མཉམ་པའི་མཐའ་གཉིས་རེ་བསྡོམས།','('+a+' + '+a+') + ('+b+' + '+b+') = ?');
+ case 11:return q.follow?card('Use x for one shirt. Each player buys one.','ཕུ་ཐུང་གཅིག་གི་རིན་གོང་ལ་x འཇོག',Array(y).fill('x').join(' + ')+' = □x'):card('Split the shirt cost equally among the players.','རྩེད་མོ་བ་རྣམས་ལ་རིན་གོང་མཉམ་པར་བགོས།','x = '+(D?'('+(y*a+b)+' − '+b+')':y*a)+' ÷ '+y);
+ default:return ''
+ }
 }
 const c=$('canvas').getContext('2d'),colors=['#188aff','#ff624d','#ffc837','#a57bff','#32d6bf','#ff9432','#ea649a','#8ab3ff'];
 c.scale(2,2);
@@ -190,6 +251,7 @@ function controls(){
 }
 
 function marker(team,j,t){
+ if(Q.mode==='numeric')return null;
  let k=j===0?10:j-1,idx=k+11*team,{n,split,mode}=Q;
  if(mode==='groups'){
    let per=n/split;
@@ -609,8 +671,8 @@ if(Q.shape)art='<path d="M70 120V20'+(D===2?'L250 120':'H250V120')+'Z" fill="#e5
 put('diagram',art?'<svg viewBox="0 0 300 165" text-anchor="middle">'+art+'</svg>':'');
 let done=picked!==null,ok=picked===Q.ans;
 showDrive();
-put('answers','');Q.opts.forEach(v=>{let el=document.createElement('button');el.textContent=N(v)+(T===6?'%':'');el.disabled=done||lockedMatch();if(done)el.className=v===Q.ans?'yes':v===picked?'no':'';el.onclick=()=>answer(v);$('#answers').append(el)});
-put('feedback',done?bi(ok?['Correct!','འགྲིག་འདུག']:['Correct answer','ལན་འགྲིག་པ།'])+'<b>'+N(Q.why)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip):'');
+put('answers','');Q.opts.forEach(v=>{let el=document.createElement('button');el.textContent=N(v)+(T===6&&!Q.percentOf?'%':'');el.disabled=done||lockedMatch();if(done)el.className=v===Q.ans?'yes':v===picked?'no':'';el.onclick=()=>answer(v);$('#answers').append(el)});
+put('feedback',done?bi(ok?['Correct!','འགྲིག་འདུག']:['Correct answer','ལན་འགྲིག་པ།'])+'<b>'+N(Q.why)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip)+mentalHint(Q):'');
 put('action',bi(done?Q.follow?['Solve the equation →','མཉམ་རྩིས་ཐོངས།']:['Next question →','དྲི་བ་རྗེས་མ།']:hint?['Hide hint','ལམ་སྟོན་སྦས།']:['Show hint','ལམ་སྟོན་སྟོན།']));
 clockPanel();put('reset',bi(['Reset match','རྩེད་མོ་བསྐྱར་འགོ་རྩོམ།']));put('year',N(new Date().getFullYear()));put('digits',B?'༡༢༣ ⇄ 123':'123 ⇄ ༡༢༣')}
 
