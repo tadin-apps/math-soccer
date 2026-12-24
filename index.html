@@ -59,6 +59,11 @@ canvas{aspect-ratio:720/510}
 #period{font-size:13px;font-weight:600;flex:1}
 #matchbar i{font-size:13px;line-height:1.65}
 #clock{font:700 21px/1.4 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#b8f9d7;letter-spacing:.4px}
+.matchActions{display:flex;gap:5px;align-items:stretch}
+#quitMatch{background:#ffe1e1;color:#9d1d2d;padding:5px 10px;font-size:13px;min-height:40px}
+#quitMatch:disabled{opacity:.58}
+#matchbar{flex-wrap:wrap}
+@media(max-width:480px){.matchActions{flex:1 0 100%}.matchActions button{flex:1}.matchActions i{display:inline;margin-left:5px}}
 #matchbutton{padding:6px 11px;background:#e0f1ff;color:#0658aa;font-size:13px;min-height:40px}
 #matchbar.breaktime{background:#163d65}
 @media(max-width:760px){#matchbar{padding:5px 9px}#pitch{max-width:calc((55svh - 54px)*1.412)}#period,#matchbutton{font-size:12px}#clock{font-size:18px}}
@@ -223,7 +228,7 @@ body i[lang=bo],header div i,#topics button i,#drive small i,#drive b i,#setup i
  <button id="duelNext"></button>
 </dialog>
 <nav><div><button>English</button><button>བོད་ཡིག</button><button>Both · གཉིས་ཀ</button></div><button id=digits>123 ⇄ ༡༢༣</button></nav><aside></aside>
-<div id="setup"><div><span id="teamLabel"></span><div id="teams" role="group" aria-labelledby="teamLabel"><button id="pickBlue"></button><button id="pickRed"></button></div></div><label><span id="ownLabel"></span><select id="own"></select></label><label><span id="oppLabel"></span><select id="opp"></select></label></div><main><div><div id=field><div id=pitch><canvas width=1440 height=1020 aria-label="11 vs 11 • 4-4-2"></canvas><span id=status></span><button id=replay aria-label="Replay animation">↻</button><div id=matchbar><div id=period aria-live="polite"></div><span id=clock role=timer>02:00</span><button id=matchbutton></button></div></div><div id=drive aria-live=polite></div><div id=caption></div></div>
+<div id="setup"><div><span id="teamLabel"></span><div id="teams" role="group" aria-labelledby="teamLabel"><button id="pickBlue"></button><button id="pickRed"></button></div></div><label><span id="ownLabel"></span><select id="own"></select></label><label><span id="oppLabel"></span><select id="opp"></select></label></div><main><div><div id=field><div id=pitch><canvas width=1440 height=1020 aria-label="11 vs 11 • 4-4-2"></canvas><span id=status></span><button id=replay aria-label="Replay animation">↻</button><div id=matchbar><div id=period aria-live="polite"></div><span id=clock role=timer>02:00</span><div class=matchActions><button id=matchbutton></button><button id=quitMatch></button></div></div></div><div id=drive aria-live=polite></div><div id=caption></div></div>
 <section><span id=practice></span><select id=level aria-label=Difficulty></select></section><div id=topics></div></div>
 <article><div id=possessionTime hidden><div id=passTitle></div><b id=passSeconds role=timer></b><button id=quickHint></button><div id=passTrack><div id=passFill></div></div></div><div id=label></div><div id=question></div><div id=diagram></div><div id=answers></div><div id=feedback aria-live=polite></div><button id=action></button></article></main>
 <footer><button id=reset></button><br>Designed by Tadin · © <span id=year></span> Math Soccer</footer>
@@ -383,25 +388,35 @@ const ease=x=>1-(1-Math.min(1,Math.max(0,x)))**3;
 
 let side=0;
 const halfDuration=2*60*1000;
-const answerBudget=()=>4000+(bonusUsed?2000:0);
+const answerBudget=()=>blue?4000+(bonusUsed?2000:0):7000;
+let passStage=0,liveBall=null;
+function circulateBall(elapsed){
+ const stage=elapsed>=3400?2:elapsed>=350?1:0;
+ if(stage<=passStage)return;
+ passStage=stage;
+ from=owner;fromCenter=atCenter;atCenter=false;
+ owner=to=stage===1?(from===17?18:17):(from===21?20:21);
+ eventType='redPass';release=null;shot=performance.now();
+ matchSound();showDrive()
+}
 let half=1,phase='ready',deadline=0,remaining=halfDuration,lastTick=-1;
 // Use the match clock so pausing also freezes the possession countdown.
 let playStart=null,bonusUsed=false,advanceAt=null,expired=false,shownSecond=-1;
 function beginPlay(){
- playStart=blue&&picked===null&&phase==='running'?remaining:null;
+ passStage=0;playStart=picked===null&&phase==='running'?remaining:null;
  bonusUsed=!!hint;advanceAt=null;expired=false
 }
 function possessionClock(force=false){
  const panel=$('#possessionTime');
- const visible=playStart!==null&&blue&&picked===null&&(phase==='running'||phase==='paused');
+ const visible=playStart!==null&&picked===null&&(phase==='running'||phase==='paused');
  if(!visible){panel.hidden=true;return}
  const budget=answerBudget();
  const left=Math.max(0,budget-(playStart-remaining)),seconds=Math.ceil(left/1000);
  if(force||panel.hidden||shownSecond!==seconds){
    panel.hidden=false;shownSecond=seconds;panel.className=seconds<=2?'urgent':'';
-   put('passTitle',bi(['Time to answer','ལན་འདེབས་དུས་ཚོད།']));
+   put('passTitle',bi(!blue?['Win it back before they score','གོལ་མ་ཤོར་གོང་སྤོ་ལོ་ཕྱིར་ལེན།']:['Time to answer','ལན་འདེབས་དུས་ཚོད།']));
    put('passSeconds',numbers(seconds)+(L===1?' སྐར་ཆ།':' s'));
-   $('#quickHint').hidden=bonusUsed||lockedMatch();
+   $('#quickHint').hidden=!blue||bonusUsed||lockedMatch();
    put('quickHint',bi(['Hint +2s','ལམ་སྟོན། +2 སྐར་ཆ།']))
  }
  $('#passFill').style.transform='scaleX('+left/budget+')'
@@ -419,9 +434,11 @@ function clockPanel(){
  put('period',bi(label));
  put('clock',numbers(clockText(),true));
  put('matchbutton',bi(({ready:['Start','འགོ་རྩོམ།'],running:['Pause','མཚམས་འཇོག'],paused:['Resume','མུ་མཐུད།'],break:['Start 2nd half','ཕྱེད་ཀ་གཉིས་པ་འགོ་རྩོམ།'],end:['New match','རྩེད་མོ་གསར་པ།']})[phase]));
+ put('quitMatch',bi(['Quit','རྩེ་མཚམས་འཇོག']));
+ $('#quitMatch').disabled=phase==='ready';
  $('#matchbar').className=lockedMatch()?'breaktime':'';
  $('#action').disabled=lockedMatch();
- $('#replay').disabled=lockedMatch();
+ $('#replay').disabled=lockedMatch()||(!blue&&playStart!==null);
  if(lockedMatch())put('drive',bi(phase==='end'?['Match complete','རྩེད་མོ་རྫོགས།']:phase==='paused'?['Match paused','གནས་སྐབས་མཚམས་བཞག་ཡོད།']:['Your team now attacks '+(attackEnd()?'left ←':'right →'),'ད་ལྟ་ཁྱེད་ཀྱི་རུ་ཁག་གི་ཁ་ཕྱོགས་'+(attackEnd()?'←':'→')]));
 }
 function awardCeremony(){
@@ -446,9 +463,10 @@ function tick(){
    if(advanceAt!==null&&remaining<=advanceAt){
      advanceAt=null;nextQuestion();return true
    }
-   if(playStart!==null&&picked===null&&blue&&playStart-remaining>=(answerBudget())){
+   if(playStart!==null&&picked===null&&playStart-remaining>=answerBudget()){
      expired=true;resolveAnswer(null);return true
    }
+   if(!blue&&playStart!==null&&picked===null)circulateBall(playStart-remaining);
    possessionClock();return
  }
  advanceAt=playStart=null;
@@ -521,6 +539,7 @@ function startClock(){
  lastFrame=performance.now();
  deadline=Date.now()+remaining;phase='running';lastTick=-1;
 }
+$('#quitMatch').onclick=()=>{$('#reset').onclick()};
 $('#matchbutton').onclick=()=>{
  let before=phase;tick();if(before!==phase)return;
  if(phase==='end'){$('#reset').onclick();return}
@@ -613,7 +632,7 @@ function play(ok){
    eventType=blue?'lost':'redPass';
    owner=blue?20:owner===20?18:20;
    blue=false;
-   if(misses===2){
+   if(misses===2||(expired&&from>=11)){
      conceded++;misses=0;opponentShot=true;eventType='goal';
      blue=true;owner=path[0]
    }
@@ -640,7 +659,7 @@ function showDrive(){
  }else if(eventType==='cross')status=['Back in play!','ཡང་སྐྱར་རྩེ་འགོ་ཚུགས་སོང་།'];
  if(opponentShot){
    status=['Opponent scores!','ཁ་གཏད་ཀྱིས་གོལ་བླུགས་སོང་།'];
-   next=['Two wrong answers. Your team kicks off.','ལན་2 ནོར་སོང་། ཁྱེད་ཀྱི་རུ་ཁག་གིས་སྤོ་ལོ་རྒྱོབ།']
+   next=expired?['Seven seconds elapsed. Your team kicks off.','སྐར་ཆ་7 རྫོགས་སོང་། ཁྱེད་ཀྱི་རུ་ཁག་གིས་སྤོ་ལོ་རྒྱོབ།']:['Two wrong answers. Your team kicks off.','ལན་2 ནོར་སོང་། ཁྱེད་ཀྱི་རུ་ཁག་གིས་སྤོ་ལོ་རྒྱོབ།']
  }else if(misses===1)next=['One more wrong answer and they score. Answer correctly to win the ball back.','ལན་ཡང་ནོར་ན་ཁ་གཏད་ལ་གོལ་ཐོབ། ལན་འགྲིག་ན་སྤོ་ལོ་ཕྱིར་རག་གི་རེད།'];
  const activeSide=blue&&!opponentShot?side:1-side;
  $('#drive').className=activeSide?'red':'';
@@ -1091,6 +1110,32 @@ function followPass(s,u,bx,ballY,zx,zy,end){
  return {zoom,x:360+clamp((x-360)*blend,440-360/zoom),
    y:221+clamp((y-221)*blend,255/wideLens-255/zoom)}
 }
+function celebrateGoal(group,s){
+ const liftTime=(s-2.62)/.59;
+ const linked=smooth((s-2.43)/.24)*(1-smooth((s-4.55)/.2));
+ for(const p of group){
+   const phase=liftTime-.018*Math.abs(p.slot);
+   const u=phase-Math.floor(phase);
+   const jump=phase>0&&phase<3?4*u*(1-u)*19:0;
+   c.save();c.translate(p.x,p.y);c.scale(1,.34);dot(0,0,12-jump*.22,'#042c236b');c.restore();
+   p.y-=jump;
+   man(p.x,p.y,.83,p.kit,p.id,linked?0:Math.sin(s*15+p.id),false,-p.slot*linked*.07);
+ }
+ if(!linked)return;
+ c.save();c.lineCap='round';
+ for(const p of group){
+   const shoulder=p.y-25;
+   for(const dir of [-1,1]){
+     const beside=group.find(q=>q.slot===p.slot+dir);
+     const x=p.x+dir*6,tx=beside?beside.x-dir*4:p.x+dir*16;
+     const ty=beside?beside.y-25:shoulder-13+3*Math.sin(s*12);
+     const handX=x+(tx-x)*linked,handY=shoulder+(ty-shoulder)*linked;
+     line(x,shoulder,handX,handY,p.kit,5);
+     dot(handX,handY,2.3,['#cb8956','#eab996','#925637','#ecae75'][p.id%4]);
+   }
+ }
+ c.restore()
+}
 function frame(now){
  if(tick())return;
  const pitchEnd=attackEnd(),shooter=Number(opponentShot),end=pitchEnd^shooter;
@@ -1130,6 +1175,7 @@ function frame(now){
    bx+=(end?-1:1)*4*pull;
 
  const ballY=by-5-Math.sin(kick*Math.PI)*18;
+ liveBall=[bx,ballY+5];
  const close=win?smooth((s-.05)/.86)*(1-smooth((s-1.40)/.92)):block?smooth((s-.44)/.51)*(1-smooth((s-.95)/.53)):0;
  const wide=wideLens;
  let zoom=wide+((win?3.25:3.05)-wide)*close;
@@ -1154,6 +1200,13 @@ function frame(now){
    cameraY=221+(passView.y-221)*weight;
    if(!weight)passView=null
  }else passView=null;
+ const group=[],rallyX=end?186:534,rallyY=306;
+ const gather=win?smooth((s-1.25)/1.3)*(1-smooth((s-4.75)/1.25)):0;
+ const focus=reducedCamera?.matches?0:win?smooth((s-1.86)/.85)*(1-smooth((s-4.52)/1.1)):0;
+ if(focus){
+   zoom+=(2.35-zoom)*focus;
+   cameraX+=(rallyX-cameraX)*focus;cameraY+=(rallyY-29-cameraY)*focus
+ }
  c.save();c.translate(360,255);c.scale(zoom,zoom);
  c.translate(-cameraX,-cameraY);
  stadium(t,win&&s>.92&&s<4.8);
@@ -1194,6 +1247,12 @@ function frame(now){
      x+=((tx+(end?19:-19))-x)*move;y+=(ty+(edge<0?39:-9)-y)*move
    }
    if(shot&&shooting&&i===from)x+=pass*(end?-24:24);
+   if(gather>0&&team===shooter&&j>=6){
+     const slot=((j-from%11+7)%5)-2;
+     group.push({x:x+(rallyX+slot*17-x)*gather,y:y+(rallyY-2*Math.abs(slot)-y)*gather,
+       id:i,slot,kit:red?'#ff504d':'#1189ff'});
+     return
+   }
    if(shot&&win&&team===shooter&&s>.92&&s<2.52)y-=Math.abs(Math.sin((s-.92)*Math.PI*2.5))*11;
    let ring=close<.2&&marker(red,j,t);
    c.save();c.translate(x,y);c.scale(1,.45);if(!(shooting&&team!==shooter&&keeper))dot(0,0,16,'#06291e65');
@@ -1201,6 +1260,7 @@ function frame(now){
    c.restore();
    man(x,y,keeper?.88:.76,keeper?(red?'#ffae22':'#b49aff'):(red?'#ff504d':'#1189ff'),i,Math.sin(p.step)*strideMotion*.95,keeper,rot)
  });
+ if(group.length)celebrateGoal(group,s);
  if(win&&s>.92){
    const post=end?32:688;
    for(let j=0;j<6;j++)line(post,196+16*j,bx,by-6,'#ffffff55',.8*pull+.15);
@@ -1297,7 +1357,7 @@ put('diagram',art?'<svg viewBox="-10 -16 320 190" text-anchor="middle">'+art+'</
 let done=picked!==null,ok=picked===Q.ans;
 showDrive();
 put('answers','');Q.opts.forEach(v=>{let el=document.createElement('button');el.innerHTML=numbers(v+(T===6&&!Q.percentOf?'%':''),true);el.disabled=done||lockedMatch();if(done)el.className=v===Q.ans?'yes':v===picked?'no':'';el.onclick=()=>answer(v);$('#answers').append(el)});
-put('feedback',done?(expired?'<div class="reaction miss">'+bi(['Time’s up! Possession lost.','དུས་ཚོད་རྫོགས་སོང་། སྤོ་ལོ་ཤོར་སོང་།'])+'</div>':reaction(ok))+(ok?'':bi(['Correct answer','ལན་འགྲིག་པ།']))+'<b>'+numbers(Q.why,true)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip)+eliminationHint(Q)+mentalHint(Q):'');
+put('feedback',done?(expired?'<div class="reaction miss">'+bi(opponentShot?['Time’s up! Opponent scores.','དུས་ཚོད་རྫོགས་སོང་། ཁ་གཏད་ཀྱིས་གོལ་བླུགས་སོང་།']:['Time’s up! Possession lost.','དུས་ཚོད་རྫོགས་སོང་། སྤོ་ལོ་ཤོར་སོང་།'])+'</div>':reaction(ok))+(ok?'':bi(['Correct answer','ལན་འགྲིག་པ།']))+'<b>'+numbers(Q.why,true)+'</b><br>'+bi(Q.tip):hint?bi(Q.tip)+eliminationHint(Q)+mentalHint(Q):'');
 put('action',bi(done?Q.follow?['Solve the equation →','མཉམ་རྩིས་ཐོངས།']:['Next question →','དྲི་བ་རྗེས་མ།']:hint?['Hide hint','ལམ་སྟོན་སྦས།']:['Show hint','ལམ་སྟོན་སྟོན།']));
 clockPanel();put('reset',bi(['Reset match','རྩེད་མོ་བསྐྱར་འགོ་རྩོམ།']));put('year',numbers(new Date().getFullYear()));$('#digits').hidden=L===1;put('digits',B?'༡༢༣ ⇄ 123':'123 ⇄ ༡༢༣')}
 
@@ -1399,19 +1459,20 @@ function matchSound(){
 }
 function answer(v){if(tick()||lockedMatch()||picked!==null)return;if(phase==='ready'){startClock();playKickoff();startVoice(true)}resolveAnswer(v)}
 function resolveAnswer(v){
+ const interception=!blue&&eventType==='redPass'?liveBall:null;
  playStart=null;picked=v??'timeout';let ok=v===Q.ans;play(ok);matchSound();announceEvent();
- advanceAt=ok&&eventType!=='goal'?remaining-(eventType==='recover'?1100:2680):null;
+ advanceAt=eventType==='goal'?null:!blue?remaining-1200:ok?remaining-(eventType==='recover'?1100:2680):null;
 answerSound(ok);
-cancelAnimationFrame(raf);release=null;shot=performance.now();raf=requestAnimationFrame(frame);render();
+cancelAnimationFrame(raf);release=interception;shot=performance.now();raf=requestAnimationFrame(frame);render();
 if(typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches){
  const pitch=$('#pitch'),rect=pitch.getBoundingClientRect();
  if(!expired&&(rect.top<0||rect.bottom>innerHeight))pitch.scrollIntoView({block:'start'})
 }}
 function fresh(q=make()){
  const keepTime=phase==='running'&&picked===null&&playStart!==null;
- const previous=playStart,used=bonusUsed;
+ const previous=playStart,used=bonusUsed,stage=passStage;
  if(eventType==='goal')centerKickoff(opponentShot);
- clearImpacts();fromCenter=atCenter;from=to=owner;lastRestart=restart;opponentShot=false;eventType='ready';Q=q;hint=false;picked=null;beginPlay();if(keepTime){playStart=previous;bonusUsed=used}render();replay()}
+ clearImpacts();fromCenter=atCenter;from=to=owner;lastRestart=restart;opponentShot=false;eventType='ready';Q=q;hint=false;picked=null;beginPlay();if(keepTime){playStart=previous;bonusUsed=used;passStage=stage}render();replay()}
 $('#action').onclick=()=>{
  if(tick()||lockedMatch())return;
  if(picked!==null){nextQuestion();return}
