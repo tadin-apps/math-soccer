@@ -426,6 +426,7 @@ function startClock(){
  if(phase==='paused'){
    const gap=performance.now()-pausedAt;
    start+=gap;if(shot)shot+=gap;
+   if(passView?.exit!=null)passView.exit+=gap;
  }
  lastFrame=performance.now();
  deadline=Date.now()+remaining;phase='running';lastTick=-1;
@@ -776,6 +777,24 @@ function moveSquads(now,s){
    a.y+=uy*push;b.y-=uy*push;
  }
 }
+const wideLens=720/880;
+const reducedCamera=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
+let passView=null;
+function followPass(s,u,bx,ballY,zx,zy,end){
+ // Open up for a long cross. Tighten progressively as play moves forward.
+ const cross=eventType==='cross',opp=eventType==='redPass';
+ const lens=cross?1.20:opp?1.34:[1.32,1.32,1.48,1.62][passes];
+ const receive=smooth((s-1.75)/1.05);
+ const blend=smooth(s/.88)*(1-smooth((s-3.04)/1.18));
+ const zoom=wideLens+blend*(lens-wideLens+receive*(cross?.32:.17));
+ // Leave room ahead of the moving ball, then frame the receiver's body.
+ const lead=.26*(1-u),direction=(end?-1:1)*(opp?-1:1);
+ const x=bx+(zx-bx)*lead+direction*receive*30;
+ const y=ballY+(zy-ballY)*lead-12-receive*7;
+ const clamp=(d,r)=>Math.max(-r,Math.min(r,d));
+ return {zoom,x:360+clamp((x-360)*blend,440-360/zoom),
+   y:221+clamp((y-221)*blend,255/wideLens-255/zoom)}
+}
 function frame(now){
  tick();const end=attackEnd();
  if(phase==='paused')now=pausedAt;
@@ -795,7 +814,8 @@ function frame(now){
  }
  if(!shot||!release)release=foot(from);
  let [ax,ay]=shot?release:foot(from),[zx,zy]=foot(to);
- const travelSeconds=['pass','redPass','cross'].includes(eventType)?2.68:.68;
+ const passing=['pass','redPass','cross'].includes(eventType);
+ const travelSeconds=passing?2.68:.68;
  let u=Math.max(0,Math.min(1,s/travelSeconds));u=u*u*(3-2*u);
  let stride=end?-24:24,bx=shooting?ax+stride*pass+kick*(zx-ax-stride):ax+(zx-ax)*u,by=shooting?ay+(zy-ay)*kick:ay+(zy-ay)*u-17*Math.sin(Math.PI*u);
  if(!shooting)kick=u;
@@ -813,7 +833,8 @@ function frame(now){
 
  const ballY=by-5-Math.sin(kick*Math.PI)*18;
  const close=win?smooth((s-.05)/.86)*(1-smooth((s-1.40)/.92)):block?smooth((s-.44)/.51)*(1-smooth((s-.95)/.53)):0;
- const wide=720/880,zoom=wide+((win?3.25:3.05)-wide)*close;
+ const wide=wideLens;
+ let zoom=wide+((win?3.25:3.05)-wide)*close;
  let cameraX=360+(end?-1:1)*close*263,cameraY=221+14*close;
  if(win){
    // Track the airborne ball, keeping the edge of the stadium in frame.
@@ -822,6 +843,19 @@ function frame(now){
    cameraX=360+Math.max(-xRange,Math.min(xRange,(bx-360)*track));
    cameraY=221+Math.max(-yRange,Math.min(yRange,(ballY-221)*track));
  }
+ if((phase!=='running'&&phase!=='paused')||reducedCamera?.matches)passView=null;
+ else if(shot&&passing){
+   passView=followPass(s,u,bx,ballY,zx,zy,end);
+   ({zoom,x:cameraX,y:cameraY}=passView);
+ }else if(passView&&!shooting){
+   // Next question can be tapped before the receiver finishes the run.
+   passView.exit??=now;
+   const weight=1-smooth((now-passView.exit)/650);
+   zoom=wide+(passView.zoom-wide)*weight;
+   cameraX=360+(passView.x-360)*weight;
+   cameraY=221+(passView.y-221)*weight;
+   if(!weight)passView=null
+ }else passView=null;
  c.save();c.translate(360,255);c.scale(zoom,zoom);
  c.translate(-cameraX,-cameraY);
  stadium(t,win&&s>.92&&s<4.8);
