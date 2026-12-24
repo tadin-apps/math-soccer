@@ -138,18 +138,23 @@ function tick(){
  if(remaining>0)return;
  clearImpacts();shot=0;
  if(half===1){
-   half=2;phase='break';remaining=halfDuration;
+   runs=[];motionTime=0;half=2;phase='break';remaining=halfDuration;
    passes=0;blue=false;owner=from=to=20;restart=lastRestart='';eventType='ready';
- }else phase='end';
+ }else {phase='end';pausedAt=performance.now();from=to=owner;eventType='ready'}
  render()
 }
 function startClock(){
+ if(phase==='paused'){
+   const gap=performance.now()-pausedAt;
+   start+=gap;if(shot)shot+=gap;
+ }
+ lastFrame=performance.now();
  deadline=Date.now()+remaining;phase='running';lastTick=-1;
 }
 $('#matchbutton').onclick=()=>{
  let before=phase;tick();if(before!==phase)return;
  if(phase==='end'){$('#reset').onclick();return}
- if(phase==='running'){phase='paused';clearImpacts()}
+ if(phase==='running'){pausedAt=performance.now();phase='paused';clearImpacts()}
  else{
    const advance=phase==='break'&&picked!==null;
    startClock();
@@ -173,7 +178,7 @@ function controls(){
  put('oppLabel',bi(['Opponent formation','ཁ་གཏད་ཀྱི་བཀོད་པ།']));
  ['pickBlue','pickRed'].forEach((id,i)=>{
    const btn=$('#'+id);btn.textContent=plain(names[i]);btn.setAttribute('aria-pressed',String(side===i));
-   btn.onclick=()=>{side=i;render()}
+   btn.onclick=()=>{side=i;release=null;render()}
  });
  ['own','opp'].forEach((id,i)=>{
    let sel=$('#'+id),shape=sel.value||options[0];
@@ -449,21 +454,66 @@ function goalView(s,screen){
  c.restore();c.restore();screen.save();screen.globalAlpha=fade;screen.drawImage(replayLayer,0,0,720,510);screen.restore()
 }
 
+// Movement stays continuous across questions. Store offsets relative to formation.
+let runs=[],motionTime=0,lastFrame=0,pausedAt=0,release=null;
+function moveSquads(now,s){
+ const dt=phase==='running'&&lastFrame?Math.min(.08,Math.max(0,(now-lastFrame)/1000)):0;
+ lastFrame=now;motionTime+=dt;
+ const t=motionTime,carrier=owner===-2?8:owner;
+ const lane=owner===-2?(edge>0?390:100):squads[Number(carrier>=11)][carrier%11][1];
+ const hasBall=Number(carrier>=11);
+ for(let i=0;i<22;i++){
+   const team=Number(i>=11),j=i%11,[x,y]=squads[team][j];
+   const p=runs[i]??={dx:0,dy:0,step:i,speed:0};
+   if(dt){
+     const attacking=team===hasBall,keeper=j===0;
+     const angle=t*(.88+.09*(i%5))+i*2.4;
+     // Teammates spread out, defenders shade toward the ball's lane.
+     const support=attacking?13+passes*6:-6;
+     const advance=attacking&&i===path[passes+1]?14:0;
+     const meet=shot&&i===to&&from!==to?Math.sin(Math.PI*Math.min(1,s/2.68)):0;
+     const dx=keeper?6*Math.sin(angle):support+advance+22*Math.sin(angle)+8*Math.cos(t*.65+j)-meet*16;
+     const dy=keeper?19*Math.sin(angle*.9)+(lane-y)*.09:
+       (lane-y)*(attacking?.06:.14)+25*Math.cos(angle*.88)+7*Math.sin(t*1.6+i)+meet*(y>250?-14:14);
+     const vx=dx-p.dx,vy=dy-p.dy;
+     const scale=dt*Math.min(3.2,55/Math.max(1,Math.hypot(vx,vy)));
+     p.dx+=vx*scale;p.dy+=vy*scale;
+     p.speed=Math.min(1,Math.hypot(vx,vy)*scale/dt/26);
+     p.step+=dt*(5+7*p.speed);
+   }
+   p.x=Math.max(48,Math.min(365,x+p.dx));
+   p.y=Math.max(109,Math.min(394,y+p.dy));
+ }
+ // Keep nearby players separated, including opponents at midfield.
+ for(let i=1;i<22;i++)for(let k=0;k<i;k++){
+   const a=runs[i],b=runs[k],opposite=i>=11&&k<11;
+   const dx=a.x-(opposite?720-b.x:b.x),dy=a.y-b.y;
+   const d=Math.hypot(dx,dy);
+   if(d>=39)continue;
+   const push=(39-d)/2,ux=d?dx/d:-1,uy=d?dy/d:0;
+   a.x+=ux*push;b.x+=(opposite?1:-1)*ux*push;
+   a.y+=uy*push;b.y-=uy*push;
+ }
+}
 function frame(now){
  tick();const end=attackEnd();
+ if(phase==='paused')now=pausedAt;
+ if(phase==='end')now=pausedAt;
  let t=(now-start)/1000,s=shot?(now-shot)/1000:0,win=eventType==="goal";
  const block=!!shot&&!!restart,shooting=win||block;
  const out=Math.max(0,Math.min(1,(s-.92)/.72)),settle=ease((s-1.75)/.68);
  let pass=ease(s/.37),kick=Math.min(1,Math.max(0,(s-.37)/.55)),dive=ease((s-.53)/.39);
 
+ moveSquads(now,s);
  function foot(id){
    if(id===-2)return spot(restart||lastRestart);
    if(id===-1&&block)return [end?77:643,edge>0?238:212];
    if(id===-1)return [end?17:703,214];
-   const logical=Number(id>=11),[x,y]=squads[logical][id%11],red=logical^end;
-   return [(red?720-x-20:x+20)+5*Math.sin(2*t+id),y+3*Math.cos(1.4*t+id)]
+   const {x,y}=runs[id],red=Number(id>=11)^end;
+   return [red?720-x-20:x+20,y]
  }
- let [ax,ay]=foot(from),[zx,zy]=foot(to);
+ if(!shot||!release)release=foot(from);
+ let [ax,ay]=shot?release:foot(from),[zx,zy]=foot(to);
  const travelSeconds=['pass','redPass','cross'].includes(eventType)?2.68:.68;
  let u=Math.max(0,Math.min(1,s/travelSeconds));u=u*u*(3-2*u);
  let stride=end?-24:24,bx=shooting?ax+stride*pass+kick*(zx-ax-stride):ax+(zx-ax)*u,by=shooting?ay+(zy-ay)*kick:ay+(zy-ay)*u-17*Math.sin(Math.PI*u);
@@ -509,10 +559,11 @@ function frame(now){
   for(let j=194;j<=280;j+=6)line(6,j,32,j,white,1);
   c.lineWidth=4;c.strokeStyle='white';c.strokeRect(6,194,26,86);c.restore()
  }
- for(let team of [0,1])squads[team].forEach(([px,py],j)=>{
-   let red=team^side,i=team*11+j,keeper=j===0,x=(team^end)?720-px:px,y=py;
-   let run=2*t+i,rot=0;
-   x+=Math.sin(run)*(keeper?1:5);y+=Math.cos(run*.7)*3;
+ for(let team of [0,1])squads[team].forEach((point,j)=>{
+   let red=team^side,i=team*11+j,keeper=j===0,x,y;
+   const p=runs[i],strideMotion=phase==='running'||phase==='paused'?p.speed:0;
+   let rot=0;
+   x=(team^end)?720-p.x:p.x;y=p.y;
    if(shot&&shooting&&team&&keeper){
      let lean=smooth((s-.50)/.40)*(1-smooth((s-1.13)/.65)),dir=win?1:edge;
      
@@ -533,7 +584,7 @@ function frame(now){
    c.save();c.translate(x,y);c.scale(1,.45);if(!(shooting&&team&&keeper))dot(0,0,16,'#06291e65');
    if(ring){dot(0,0,21,ring);dot(0,0,16,'#123e38')}
    c.restore();
-   man(x,y,keeper?.88:.76,keeper?(red?'#ffae22':'#b49aff'):(red?'#ff504d':'#1189ff'),i,Math.sin(run*2)*.46,keeper,rot)
+   man(x,y,keeper?.88:.76,keeper?(red?'#ffae22':'#b49aff'):(red?'#ff504d':'#1189ff'),i,Math.sin(p.step)*strideMotion*.95,keeper,rot)
  });
  if(win&&s>.92){
    const post=end?32:688;
@@ -545,7 +596,7 @@ function frame(now){
  if(win&&s>.19&&s<2.4&&typeof c.createLinearGradient==='function'&&typeof CanvasRenderingContext2D!=='undefined')goalView(s,c);
  raf=requestAnimationFrame(frame)
 }
-function replay(){if(picked!==null)matchSound();cancelAnimationFrame(raf);start=performance.now();shot=picked===null?0:start;raf=requestAnimationFrame(frame)}
+function replay(){release=null;if(picked!==null)matchSound();cancelAnimationFrame(raf);start=performance.now();shot=picked===null?0:start;raf=requestAnimationFrame(frame)}
 function render(){controls();soundLabel();
 document.querySelectorAll('nav div button').forEach((el,i)=>{el.className=i===L?'on':'';el.onclick=()=>{L=i;render()}});
 $('aside').innerHTML=[['Goals','གོལ།'],['Wrong answers','ལན་ནོར་བ།'],['Accuracy','འགྲིག་ཚད།'],['Streak','བསྟུད་མར་འགྲིག་པ།']].map((v,i)=>'<div><b>'+N([G,S,correct+S?Math.round(correct*100/(correct+S))+'%':'—',K][i])+'</b>'+bi(v)+'</div>').join('');
@@ -649,12 +700,12 @@ function matchSound(){
 }
 function answer(v){tick();if(lockedMatch()||picked!==null)return;if(phase==='ready')startClock();picked=v;let ok=v===Q.ans;play(ok);matchSound();
 if(audio&&!ok)try{ac=ac||new AudioContext();ac.resume();[330,247,165].forEach((f,i)=>{let o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+.06+i*.12;o.frequency.value=f;v.gain.setValueAtTime(.095,t);v.gain.exponentialRampToValueAtTime(.001,t+.27);o.connect(v);v.connect(ac.destination);o.start(t);o.stop(t+.28)})}catch{}
-cancelAnimationFrame(raf);shot=performance.now();raf=requestAnimationFrame(frame);render();
+cancelAnimationFrame(raf);release=null;shot=performance.now();raf=requestAnimationFrame(frame);render();
 if(typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches){
  const pitch=$('#pitch'),rect=pitch.getBoundingClientRect();
  if(rect.top<0||rect.bottom>innerHeight)pitch.scrollIntoView({block:'start'})
 }}
 function fresh(q=make()){clearImpacts();from=to=owner;lastRestart=restart;eventType='ready';Q=q;hint=false;picked=null;render();replay()}
 $('#action').onclick=()=>{tick();if(lockedMatch())return;if(picked===null){hint=!hint;render()}else if(Q.follow){let a=Q.follow;fresh({...Q,eq:Q.ans,follow:null,ask:['Price per shirt in dollars?','སྟོད་གོས་རེར་ཨ་སྒོར་ག་ཚོད་རེད།'],ans:String(a),opts:mix([a-1,a,a+1,a+2].map(String)),tip:['Remove any delivery fee, then divide by the number of shirts.','སྐྱེལ་གླ་འཐེན་རྗེས་སྟོད་གོས་ཀྱི་གྲངས་ཀྱིས་བགོས།'],why:'x = '+a})}else{R++;fresh()}};
-$('#sound').onclick=()=>{audio=!audio;if(!audio)muteMatch();soundLabel()};$('#digits').onclick=()=>{B=!B;render()};$('#level').onchange=e=>{D=e.target.selectedIndex;R=1;fresh()};$('#replay').onclick=replay;$('#reset').onclick=()=>{half=1;phase='ready';remaining=halfDuration;deadline=0;G=S=K=correct=passes=0;blue=true;restart=lastRestart='';owner=path[0];R=1;fresh()};fresh(make(true))
+$('#sound').onclick=()=>{audio=!audio;if(!audio)muteMatch();soundLabel()};$('#digits').onclick=()=>{B=!B;render()};$('#level').onchange=e=>{D=e.target.selectedIndex;R=1;fresh()};$('#replay').onclick=replay;$('#reset').onclick=()=>{runs=[];motionTime=0;half=1;phase='ready';remaining=halfDuration;deadline=0;G=S=K=correct=passes=0;blue=true;restart=lastRestart='';owner=path[0];R=1;fresh()};fresh(make(true))
 </script></html>
