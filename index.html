@@ -381,7 +381,7 @@ const ease=x=>1-(1-Math.min(1,Math.max(0,x)))**3;
 
 let side=0;
 const halfDuration=2*60*1000;
-const answerBudget=()=>blue?4000+(bonusUsed?2000:0):7000;
+const answerBudget=()=>blue?(bonusUsed?10000:4000):7000;
 let passStage=0,liveBall=null;
 function circulateBall(elapsed){
  const stage=elapsed>=3400?2:elapsed>=350?1:0;
@@ -410,7 +410,7 @@ function possessionClock(force=false){
    put('passTitle',bi(!blue?['Win it back before they score','གོལ་མ་ཤོར་གོང་སྤོ་ལོ་ཕྱིར་ལེན།']:['Time to answer','ལན་འདེབས་དུས་ཚོད།']));
    put('passSeconds',numbers(seconds)+(L===1?' སྐར་ཆ།':' s'));
    $('#quickHint').hidden=!blue||bonusUsed||lockedMatch();
-   put('quickHint',bi(['Hint +2s','ལམ་སྟོན། +2 སྐར་ཆ།']))
+   put('quickHint',bi(['Hint · 10s','ལམ་སྟོན། 10 སྐར་ཆ།']))
  }
  $('#passFill').style.transform='scaleX('+left/budget+')'
 }
@@ -1463,7 +1463,9 @@ $('#action').onclick=()=>{
  if(tick()||lockedMatch())return;
  if(picked!==null){nextQuestion();return}
  hint=!hint;
- if(hint&&playStart!==null)bonusUsed=true;
+ if(hint&&blue&&playStart!==null&&!bonusUsed){
+   bonusUsed=true;playStart=remaining
+ }
  render()
 };
 function nextQuestion(){if(Q.follow){let a=Q.follow;fresh({...Q,eq:Q.ans,follow:null,ask:['Price per shirt in dollars?','སྟོད་གོས་རེར་ཨ་སྒོར་ག་ཚོད་རེད།'],ans:String(a),opts:mix([a-1,a,a+1,a+2].map(String)),tip:['Remove any delivery fee, then divide by the number of shirts.','སྐྱེལ་གླ་འཐེན་རྗེས་སྟོད་གོས་ཀྱི་གྲངས་ཀྱིས་བགོས།'],why:'x = '+a})}else{R++;fresh()}};
