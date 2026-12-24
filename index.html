@@ -65,7 +65,7 @@ canvas{aspect-ratio:720/510}
 </style>
 <header><b class=logo>⚽</b><div><h1>Math Soccer</h1><i>རྩིས་རིག་དང་རྐང་རྩེད་སྤོ་ལོ།</i></div><button id=sound aria-label="Toggle sound">🔊</button></header>
 <nav><div><button>English</button><button>བོད་ཡིག</button><button>Both · གཉིས་ཀ</button></div><button id=digits>123 ⇄ ༡༢༣</button></nav><aside></aside>
-<div id="setup"><div><span id="teamLabel"></span><div id="teams" role="group" aria-labelledby="teamLabel"><button id="pickBlue"></button><button id="pickRed"></button></div></div><label><span id="ownLabel"></span><select id="own"></select></label><label><span id="oppLabel"></span><select id="opp"></select></label></div><main><div><div id=field><div id=pitch><canvas width=1440 height=1020 aria-label="11 vs 11 • 4-4-2"></canvas><span id=status></span><button id=replay aria-label="Replay animation">↻</button><div id=matchbar><div id=period aria-live="polite"></div><span id=clock role=timer>15:00</span><button id=matchbutton></button></div></div><div id=drive aria-live=polite></div><div id=caption></div></div>
+<div id="setup"><div><span id="teamLabel"></span><div id="teams" role="group" aria-labelledby="teamLabel"><button id="pickBlue"></button><button id="pickRed"></button></div></div><label><span id="ownLabel"></span><select id="own"></select></label><label><span id="oppLabel"></span><select id="opp"></select></label></div><main><div><div id=field><div id=pitch><canvas width=1440 height=1020 aria-label="11 vs 11 • 4-4-2"></canvas><span id=status></span><button id=replay aria-label="Replay animation">↻</button><div id=matchbar><div id=period aria-live="polite"></div><span id=clock role=timer>05:00</span><button id=matchbutton></button></div></div><div id=drive aria-live=polite></div><div id=caption></div></div>
 <section><span id=practice></span><select id=level aria-label=Difficulty></select></section><div id=topics></div></div>
 <article><div id=label></div><div id=question></div><div id=diagram></div><div id=answers></div><div id=feedback aria-live=polite></div><button id=action></button></article></main>
 <footer><button id=reset></button><br>Designed by Tadin · © <span id=year></span> Math Soccer</footer>
@@ -112,7 +112,7 @@ const ease=x=>1-(1-Math.min(1,Math.max(0,x)))**3;
 
 
 let side=0;
-const halfDuration=15*60*1000;
+const halfDuration=5*60*1000;
 let half=1,phase='ready',deadline=0,remaining=halfDuration,lastTick=-1;
 const attackEnd=()=>side^(half-1);
 function clockText(){
